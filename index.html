@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#242424">
+<title>ご提案用デモ</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px;color:#f1eee7;font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;line-height:1.8;word-break:auto-phrase;text-wrap:pretty;
+background:radial-gradient(60vw 60vh at 50% 108%,#d4ec6a26,transparent 70%),#0d0d0d}
+form{width:min(440px,100%);padding:44px 36px;background:#242424f2;border:1px solid #54514c;border-top:3px solid #d4ec6a}
+h1{font-size:22px;font-weight:700;line-height:1.5;letter-spacing:.04em}
+p{margin-top:10px;font-size:15px;color:#bebab2}
+label{display:block;margin-top:28px;font-size:14px;font-weight:700}
+input{width:100%;margin-top:8px;padding:14px 16px;font:600 18px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.06em;color:#f1eee7;background:#191919;border:1px solid #77736b;border-radius:0}
+input:focus-visible,button:focus-visible{outline:2px solid #d4ec6a;outline-offset:2px}
+button{width:100%;margin-top:16px;padding:15px;font-family:inherit;font-size:16px;font-weight:700;line-height:1.4;color:#242424;background:#f3f2ee;border:0;cursor:pointer;white-space:nowrap;transition:background .25s}
+button:hover{background:#d4ec6a}button:disabled{opacity:.6;cursor:default}
+#msg{min-height:1.8em;margin-top:12px;font-size:14px;color:#d4ec6a}
+@media(max-width:480px){form{padding:36px 24px}}
+</style>
+</head>
+<body>
+<form id="f">
+<h1>ご提案用デモ</h1>
+<p>ご案内した合言葉を入力してください。</p>
+<label for="k">合言葉</label>
+<input id="k" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+<button id="b">扉を開く</button>
+<p id="msg" role="status" aria-live="polite"></p>
+</form>
+<noscript><p>JavaScriptを有効にしてご覧ください。</p></noscript>
+<script>
+(function(){
+var f=document.getElementById('f'),k=document.getElementById('k'),b=document.getElementById('b'),m=document.getElementById('msg'),S='demo02';
+function norm(s){return s.normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g,'')}
+async function open(pass){
+  var r=await fetch('data.bin',{cache:'no-cache'});if(!r.ok)throw new Error('net');
+  var d=new Uint8Array(await r.arrayBuffer());
+  var base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  var key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:d.slice(0,16),iterations:600000},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  var p=await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(16,28)},key,d.slice(28));
+  return new TextDecoder().decode(p);
+}
+async function go(pass,quiet){
+  b.disabled=true;m.textContent='開いています…';
+  try{
+    var html=await open(pass);
+    try{sessionStorage.setItem(S,pass)}catch(e){}
+    document.open();document.write(html);document.close();
+  }catch(e){
+    b.disabled=false;try{sessionStorage.removeItem(S)}catch(_){}
+    m.textContent=quiet?'':e.name==='OperationError'?'合言葉が違うようです。もう一度お確かめください。':'読み込めませんでした。通信状況をご確認ください。';
+    k.focus();
+  }
+}
+f.addEventListener('submit',function(e){e.preventDefault();var p=norm(k.value);if(p)go(p);else m.textContent='合言葉を入力してください。'});
+var s=null;try{s=sessionStorage.getItem(S)}catch(e){}
+if(s)go(s,true);else k.focus();
+})();
+</script>
+</body>
+</html>
